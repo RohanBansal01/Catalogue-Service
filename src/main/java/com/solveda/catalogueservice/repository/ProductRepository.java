@@ -37,7 +37,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
      * @param categoryId the identifier of the category
      * @return list of {@link Product} entities for the given category
      */
-    List<Product> findByCategoryId(Long categoryId);
+    List<Product> findByCategoryIdAndActiveTrue(Long categoryId);
 
     /**
      * Finds a product by its name and category.
@@ -70,5 +70,5 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
      * @param pageable   pagination and sorting information
      * @return a {@link Page} of {@link Product} entities for the category
      */
-    Page<Product> findByCategoryId(Long categoryId, Pageable pageable);
+    Page<Product> findByCategoryIdAndActiveTrue(Long categoryId, Pageable pageable);
 }

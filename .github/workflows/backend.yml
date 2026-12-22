@@ -1,0 +1,41 @@
+name: Backend verification
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: catalogue_test
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_USER: catalogue_test
+          MYSQL_PASSWORD: disposable-test-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify with H2
+        run: sh mvnw -B -ntp verify
+      - name: Verify MySQL migrations and API
+        run: sh mvnw -B -ntp test
+        env:
+          SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/catalogue_test?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+          SPRING_DATASOURCE_USERNAME: catalogue_test
+          SPRING_DATASOURCE_PASSWORD: disposable-test-only

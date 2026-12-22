@@ -45,6 +45,8 @@ import java.util.List;
 @RequestMapping("/bulk")
 @RequiredArgsConstructor
 public class BulkImportController {
+    private final com.fasterxml.jackson.databind.ObjectMapper mapper;
+    private final jakarta.validation.Validator validator;
 
     /**
      * Default category batch size used when request parameter is not provided.
@@ -138,21 +140,14 @@ public class BulkImportController {
             );
         }
 
-        try {
-            String jsonContent = new String(file.getBytes());
-            BulkImportDTO request = BulkImportDTO.fromJson(jsonContent);
-
-            BulkImportResultDTO result =
-                    bulkImportService.importData(request, categoryBatchSize, productBatchSize);
-
-            return ResponseEntity.ok(result);
-
-        } catch (Exception ex) {
-            BulkImportResultDTO errorResult = new BulkImportResultDTO(
-                    0, 0,
-                    List.of("File processing error: " + ex.getMessage())
-            );
-            return ResponseEntity.badRequest().body(errorResult);
+        try (var input = file.getInputStream()) {
+            var request = mapper.readValue(input, BulkImportDTO.class);
+            if (request == null || !validator.validate(request).isEmpty()) {
+                throw new IllegalArgumentException("Invalid import data");
+            }
+            return ResponseEntity.ok(bulkImportService.importData(request, categoryBatchSize, productBatchSize));
+        } catch (java.io.IOException ex) {
+            throw new IllegalArgumentException("Invalid JSON file", ex);
         }
     }
 }

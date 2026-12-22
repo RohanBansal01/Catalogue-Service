@@ -128,21 +128,21 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DatabaseOperationException.class)
     public ResponseEntity<ResponseStructure<?>> handleDatabaseError(DatabaseOperationException ex) {
-        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(),
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Database operation failed",
                 "DATABASE_ERROR", "DatabaseLayer");
     }
 
     @ExceptionHandler(SQLIntegrityConstraintViolationException.class)
     public ResponseEntity<ResponseStructure<?>> handleSQLConstraint(SQLIntegrityConstraintViolationException ex) {
         return buildErrorResponse(HttpStatus.CONFLICT,
-                "Database constraint violation: " + ex.getMessage(),
+                "Database constraint violation",
                 "DB_CONSTRAINT_ERROR", "DatabaseLayer");
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ResponseStructure<?>> handleDataAccess(DataAccessException ex) {
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR,
-                "Database access error: " + ex.getMessage(),
+                "Database access error",
                 "DB_ACCESS_ERROR", "DatabaseLayer");
     }
 
@@ -152,14 +152,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ResponseStructure<?>> handleValidation(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult().getFieldError().getDefaultMessage();
+        var field = ex.getBindingResult().getFieldError();
+        String message = field == null ? "Invalid data" : field.getField() + " " + field.getDefaultMessage();
         return buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed: " + message,
                 "VALIDATION_ERROR", "Validation");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ResponseStructure<?>> handleIllegalArgument(IllegalArgumentException ex) {
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request: " + ex.getMessage(),
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request",
                 "BAD_REQUEST", "RequestValidation");
     }
 
@@ -167,10 +168,33 @@ public class GlobalExceptionHandler {
     // Catch-All
     // =========================
 
+    @ExceptionHandler({org.springframework.dao.DataIntegrityViolationException.class,
+            org.springframework.dao.ConcurrencyFailureException.class,
+            org.springframework.dao.DuplicateKeyException.class})
+    public ResponseEntity<ResponseStructure<?>> conflict(Exception ex) {
+        return buildErrorResponse(HttpStatus.CONFLICT, "Conflicting data or concurrent update",
+                "CONFLICT", "Persistence");
+    }
+
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.data.mapping.PropertyReferenceException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class})
+    public ResponseEntity<ResponseStructure<?>> badRequest(Exception ex) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request parameter",
+                "BAD_REQUEST", "RequestValidation");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ResponseStructure<?>> handleGeneric(Exception ex) {
+        if (ex instanceof org.springframework.web.ErrorResponse error) {
+            var status = HttpStatus.resolve(error.getStatusCode().value());
+            if (status != null && status.is4xxClientError()) {
+                return buildErrorResponse(status, status.getReasonPhrase(), "REQUEST_ERROR", "HTTP");
+            }
+        }
         logger.error("Unexpected error occurred: ", ex);
-        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error: " + ex.getMessage(),
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error",
                 "INTERNAL_ERROR", "GlobalExceptionHandler");
     }
     /**

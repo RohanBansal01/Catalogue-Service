@@ -122,6 +122,7 @@ public class ProductController {
             @RequestParam(defaultValue = "id") String sort,
             @RequestParam(defaultValue = "ASC") String direction
     ) {
+        if (size > 100) throw new IllegalArgumentException("Page size exceeds 100");
         Pageable pageable = PageRequest.of(page, size, Sort.by(parseSortDirection(direction), sort));
         Page<Product> productPage = productService.getAllActiveProducts(pageable);
         return buildPaginatedResponse(productPage);
@@ -145,6 +146,7 @@ public class ProductController {
             @RequestParam(defaultValue = "id") String sort,
             @RequestParam(defaultValue = "ASC") String direction
     ) {
+        if (size > 100) throw new IllegalArgumentException("Page size exceeds 100");
         Pageable pageable = PageRequest.of(page, size, Sort.by(parseSortDirection(direction), sort));
         Page<Product> productPage = productService.getProductsByCategory(categoryId, pageable);
         return buildPaginatedResponse(productPage);

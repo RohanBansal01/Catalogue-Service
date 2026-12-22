@@ -1,7 +1,7 @@
 
 <div align="center">
   <h1>🛍️ Catalogue Service API</h1>
-  <p><strong>A production-ready e-commerce catalogue management microservice</strong></p>
+  <p><strong>An e-commerce catalogue management microservice</strong></p>
 </div>
 
 <p align="center">
@@ -59,7 +59,7 @@
 * Designed using **Clean Architecture & DDD**
 * Supports **Categories, Products, Inventory, Pricing**
 * Uses **ACID transactions** and **global exception handling**
-* Fully documented APIs with **Swagger**
+* Optional **OpenAPI** documentation
 * Health monitoring via **Spring Boot Actuator**
 
 ---
@@ -93,7 +93,7 @@ The **Catalogue Service** exposes REST APIs to manage an e-commerce catalogue wi
 * ACID transactions using `@Transactional`
 * Database constraints
 * Input validation with Jakarta Bean Validation
-* Idempotent bulk operations
+* Batch rollback and duplicate detection
 
 ### API & Observability
 
@@ -109,7 +109,7 @@ The **Catalogue Service** exposes REST APIs to manage an e-commerce catalogue wi
 
 | **Layer** | **Technology** |
 |------------|----------------|
-| Framework | Spring Boot 3.3.x (built on Spring Framework 6.2.x) |
+| Framework | Spring Boot 3.5.6 (built on Spring Framework 6.2.x) |
 | Language | Java 21.0.8 2025-07-15 LTS |
 | ORM | Spring Data JPA (Hibernate ORM 6.x) |
 | Database | MySQL Community Server 8.0.44 (GPL) |
@@ -142,165 +142,66 @@ Controller → Service → Repository → Database
 * Write operations: `@Transactional`
 * Read operations: `readOnly = true`
 
-### **API Documentation**
-- **Interactive Docs**: [Swagger UI](http://localhost:8080/swagger-ui/index.html)
-- **OpenAPI Spec**: [OpenAPI JSON](http://localhost:8080/v3/api-docs)
-
 ## Quick Start
 
-### Prerequisites
+Use JDK 21 and an empty MySQL 8.4 database. Run `sh mvnw test` (Windows `mvnw.cmd test`) for the isolated H2 suite. No database account is needed for that suite.
 
-* Java 21+
-* Maven 3.8+
-* MySQL 8+
+Set the following environment variables for the service. Use a secret manager or an untracked shell session. Generate each bearer token independently with `openssl rand -hex 32`.
 
-### Setup
+| Variable | Purpose |
+|---|---|
+| DB_URL | JDBC URL for the new database, for example `jdbc:mysql://localhost:3306/catalogue` |
+| DB_USERNAME | Dedicated database user with migration privileges on this schema |
+| DB_PASSWORD | Database password |
+| CATALOGUE_READER_TOKEN | Read-only service credential |
+| CATALOGUE_ADMIN_TOKEN | Separate read/write service credential |
 
-```bash
-git clone https://github.com/RohanBansal01/Catalogue-Service.git
-cd Catalogue-Service
-```
-
-Configure database:
-
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/catalogue_db
-spring.datasource.username=your_username
-spring.datasource.password=your_password
-```
-
-Run the application:
-
-```bash
-mvn clean install
-mvn spring-boot:run
-```
-
----
+Run `sh mvnw spring-boot:run`. Use HTTPS outside local development. Never embed either token in a frontend bundle. These shared service credentials do not identify individual users. Replace them with per-user authorization before direct browser access.
 
 ## Access URLs
 
-| Purpose      | URL                                                                                            |
-| ------------ | ---------------------------------------------------------------------------------------------- |
-| API Base     | [http://localhost:8080](http://localhost:8080)                                                 |
-| Swagger UI   | [http://localhost:8080/swagger-ui/index.html#/](http://localhost:8080/swagger-ui/index.html#/) |
-| Health Check | [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health)                 |
-
-### **Test Coverage**
-- **Target**: 80%+ code coverage
-- **Current**: Add more tests to improve coverage
-- **Tools**: JUnit 5, Mockito, TestContainers
+```sh
+curl http://localhost:8080/actuator/health
+curl -H "Authorization: Bearer $CATALOGUE_READER_TOKEN" http://localhost:8080/products
+```
 
 ## API Documentation (Swagger)
 
-Swagger UI provides **interactive API documentation**:
+Set `API_DOCS_ENABLED=true` to enable authenticated OpenAPI access at `/v3/api-docs`. The UI also needs an authenticated proxy that supplies the header. Only health is public.
 
-[http://localhost:8080/swagger-ui/index.html#/](http://localhost:8080/swagger-ui/index.html#/)
+| Resource | Base path |
+|---|---|
+| Categories | `/api/categories` |
+| Products | `/products` |
+| Inventory | `/inventory` |
+| Prices | `/prices` |
+| Imports | `/bulk/import-json`, `/bulk/import-file` |
 
-Use it to:
+Changes to a price close the old interval and create a new price ID. Refresh the active price after a change. Product descriptions are required. Page sizes are limited to 100.
 
-* Explore endpoints
-* View request/response schemas
-* Test APIs directly
-
----
+Imports accept up to 5,000 categories and 5,000 products per request. Multipart files are limited to 2 MB. Submit price and currency together or omit both. Quantities may be zero. Invalid request structure rejects the request. For valid requests categories run first, then products. Each batch commits independently. Duplicate rows are skipped. Review the returned errors even on HTTP 200. A failed batch contributes zero to the committed counts. Correct the data and retry.
 
 ## Monitoring (Actuator)
 
-Spring Boot Actuator exposes application health endpoints.
-
-* Health:
-  `http://localhost:8080/actuator/health`
-
-Example response:
-
-```json
-{
-  "status": "UP"
-}
-```
-
----
+Use `GET /actuator/health` for readiness checks.
 
 ## Database Schema
 
-```
-Category → Product → ProductPrice
-               ↓
-        ProductInventory
+Flyway creates `categories`, `products`, `product_inventory` and `product_prices`. Hibernate validates the result at startup. The unique open-price slot permits multiple historical rows. All dates are handled in UTC.
 
-```
-<img width="656" height="936" alt="Small Normalised DB" src="https://github.com/user-attachments/assets/42516827-a9e9-4845-b454-f8a4ca650e77" />
-
-Tables:
-
-* `categories`
-* `products`
-* `product_inventory`
-* `product_price`
-
----
+**Existing installations** must back up their database first. V1 targets an empty schema. Create a separate schema, migrate the data in foreign-key order, and verify row counts, unique category/name pairs, nonnegative stock and a single open price per product/currency before switching the connection. Preserve the old schema for rollback. Do not baseline an incompatible schema. Rotate any credentials previously committed to Git.
 
 ## Testing
 
-### Current Testing Approach
+The test profile uses H2 in MySQL mode. CI runs the same tests against a disposable MySQL 8.4 service. Tests write data. Never point test datasource overrides at a persistent database.
 
-The application is currently tested **manually using Postman**, following a **structured checklist for every API endpoint**.
-
-Testing covers:
-
-* Functional (happy path) scenarios
-* Input validation and boundary cases
-* Negative and error handling
-* Edge cases and extreme inputs
-* Cross-entity integration behavior
-
-This ensures API correctness, stability, and contract compliance before automation.
-
-### Manual Test Coverage
-
-* HTTP status codes: 200 / 201 / 400 / 401 / 403 / 404 / 409
-* Invalid, missing, null, and oversized inputs
-* Response structure consistency
-* Database state verification
-* Exception handling and error mapping
-
-All tests are executed **per controller and per endpoint** using Postman collections.
-
----
-
-### Automated Testing (Planned)
-
-```bash
-mvn test
-```
-
-Planned automation includes:
-
-* Unit tests (Service & Domain layers)
-* Integration tests (Repository & Controller layers)
-
-Target coverage: **80%+**
-
----
 ## Configuration
 
-```properties
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-springdoc.swagger-ui.path=/swagger-ui.html
-management.endpoints.web.exposure.include=health,info
-```
-
----
+Production uses packaged environment placeholders. SQL logging and public API docs are disabled by default.
 
 ## Deployment
 
-* Local: `mvn spring-boot:run`
-* Docker & Kubernetes: Planned
-* Redis caching & Security: Planned
-
----
+Run `sh mvnw clean verify` and deploy the executable JAR with the environment variables above. Limit request sizes at the gateway and keep database and bearer credentials out of logs.
 
 ## Project Status
 

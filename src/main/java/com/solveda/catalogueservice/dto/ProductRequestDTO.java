@@ -23,8 +23,9 @@ public record ProductRequestDTO(
 
         /*
           The description of the product.
-          <p>Maximum length: 500 characters. Optional.</p>
+          <p>Maximum length: 500 characters. Required.</p>
          */
+        @NotBlank
         @Size(max = 500)
         String description,
 

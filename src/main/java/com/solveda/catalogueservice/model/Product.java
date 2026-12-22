@@ -35,16 +35,19 @@ public class Product {
     @ToString.Include
     private Long id;
 
+    @Version
+    private Long version;
+
     /* =========================
        State
        ========================= */
 
     /** The name of the product. Cannot be blank. */
-    @Column(nullable = false)
+    @Column(nullable = false, length = 150)
     private String name;
 
     /** The detailed description of the product. Cannot be blank. */
-    @Column(nullable = false)
+    @Column(nullable = false, length = 500)
     private String description;
 
     /** Whether the product is active (available for sale). */
@@ -145,6 +148,9 @@ public class Product {
 
     /** Changes the product description. */
     public void changeDescription(String newDescription) {
+        if (newDescription == null || newDescription.isBlank()) {
+            throw new IllegalArgumentException("Product description must not be blank");
+        }
         this.description = newDescription;
         touch();
     }

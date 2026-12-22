@@ -100,7 +100,7 @@ public class InventoryController {
     @GetMapping("/{productId}")
     public ResponseEntity<InventoryResponseDTO> get(@PathVariable Long productId) {
         ProductInventory inventory = inventoryService.getInventory(productId)
-                .orElseThrow(() -> new RuntimeException("Product inventory not found for productId: " + productId));
+                .orElseThrow(() -> new com.solveda.catalogueservice.exception.ProductNotFoundException("Product inventory not found for productId: " + productId));
         return ResponseEntity.ok(toResponse(inventory));
     }
 

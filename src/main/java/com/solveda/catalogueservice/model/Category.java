@@ -36,17 +36,20 @@ public class Category {
     @ToString.Include
     private Long id;
 
+    @Version
+    private Long version;
+
     /* =========================
        State
        ========================= */
 
     /** The unique title of the category. Cannot be blank. */
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, unique = true, length = 100)
     @ToString.Include
     private String title;
 
     /** Optional description of the category. */
-    @Column
+    @Column(length = 500)
     private String description;
 
     /** Whether the category is active and visible in the catalogue. */

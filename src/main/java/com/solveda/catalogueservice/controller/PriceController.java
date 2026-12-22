@@ -88,7 +88,7 @@ public class PriceController {
     @GetMapping("/{priceId}")
     public ResponseEntity<PriceResponseDTO> get(@PathVariable Long priceId) {
         ProductPrice price = priceService.getPrice(priceId)
-                .orElseThrow(() -> new RuntimeException("Price not found with id " + priceId));
+                .orElseThrow(() -> new PriceNotFoundException("Price not found with id " + priceId));
         return ResponseEntity.ok(toResponse(price));
     }
 
@@ -117,6 +117,7 @@ public class PriceController {
             return ResponseEntity.badRequest().build();
         }
 
+        if (size > 100) throw new IllegalArgumentException("Page size exceeds 100");
         Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
         PaginatedResponseDTO<ProductPrice> paginated = priceService.getActivePrices(productId, pageable);
 

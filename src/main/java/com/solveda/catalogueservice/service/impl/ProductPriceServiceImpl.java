@@ -17,7 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import com.solveda.catalogueservice.exception.PriceNotFoundException;
+import com.solveda.catalogueservice.repository.ProductRepository;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +45,7 @@ import java.util.Optional;
 @Transactional
 public class ProductPriceServiceImpl implements ProductPriceService {
 
+    private final ProductRepository products;
     private final ProductPriceRepository priceRepository;
 
     // =========================
@@ -66,6 +68,7 @@ public class ProductPriceServiceImpl implements ProductPriceService {
      */
     @Override
     public ProductPrice createPrice(Long productId, String currency, BigDecimal amount) {
+        if (!products.existsById(productId)) throw new ProductNotFoundException("Product not found");
         Currency currencyEnum;
         try {
             currencyEnum = Currency.fromCode(currency);
@@ -85,9 +88,7 @@ public class ProductPriceServiceImpl implements ProductPriceService {
         try {
             return priceRepository.save(newPrice);
         } catch (DataIntegrityViolationException ex) {
-            throw new InvalidPriceException(
-                    String.format("Active price already exists for productId=%d, currency=%s", productId, currencyEnum)
-            );
+            throw ex;
         } catch (DataAccessException ex) {
             throw new DatabaseOperationException("Error while creating price for productId=" + productId, ex);
         }
@@ -109,12 +110,8 @@ public class ProductPriceServiceImpl implements ProductPriceService {
     @Override
     public void changePrice(Long priceId, BigDecimal newAmount) {
         ProductPrice price = findPriceOrThrow(priceId);
-        try {
-            price.changeAmount(newAmount);
-        } catch (IllegalArgumentException ex) {
-            throw new InvalidPriceException(ex.getMessage());
-        }
-        savePrice(price, "changing amount");
+        if (!price.isActiveNow()) throw new InvalidPriceException("Cannot change an expired price");
+        createPrice(price.getProductId(), price.getCurrency().getCode(), newAmount);
     }
 
     /**
@@ -200,10 +197,7 @@ public class ProductPriceServiceImpl implements ProductPriceService {
     @Transactional(readOnly = true)
     public PaginatedResponseDTO<ProductPrice> getActivePrices(Long productId, Pageable pageable) {
         try {
-            LocalDateTime now = LocalDateTime.now();
-            Page<ProductPrice> page = priceRepository.findByProductIdAndValidToIsNullOrValidToAfter(
-                    productId, now, pageable
-            );
+            Page<ProductPrice> page = priceRepository.findByProductIdAndValidToIsNull(productId, pageable);
 
             return new PaginatedResponseDTO<>(
                     page.getContent(),
@@ -234,8 +228,8 @@ public class ProductPriceServiceImpl implements ProductPriceService {
      * @throws ProductNotFoundException if the price does not exist
      */
     private ProductPrice findPriceOrThrow(Long priceId) {
-        return priceRepository.findById(priceId)
-                .orElseThrow(() -> new ProductNotFoundException("Price with ID " + priceId + " not found"));
+        return priceRepository.findForUpdate(priceId)
+                .orElseThrow(() -> new PriceNotFoundException("Price with ID " + priceId + " not found"));
     }
 
     /**
