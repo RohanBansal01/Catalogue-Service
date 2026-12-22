@@ -29,5 +29,5 @@ public record InventoryRequestDTO(
           </p>
          */
         @PositiveOrZero
-        int quantity
+        @NotNull Integer quantity
 ) {}

@@ -8,6 +8,7 @@ import com.solveda.catalogueservice.model.ProductInventory;
 import com.solveda.catalogueservice.repository.ProductInventoryRepository;
 import com.solveda.catalogueservice.service.ProductInventoryService;
 import lombok.RequiredArgsConstructor;
+import com.solveda.catalogueservice.repository.ProductRepository;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,6 +41,7 @@ import java.util.Optional;
 @Transactional
 public class ProductInventoryServiceImpl implements ProductInventoryService {
 
+    private final ProductRepository parents;
     private final ProductInventoryRepository inventoryRepository;
 
     // =========================
@@ -57,6 +59,7 @@ public class ProductInventoryServiceImpl implements ProductInventoryService {
      */
     @Override
     public ProductInventory createInventory(Long productId, int initialQuantity) {
+        if (!parents.existsById(productId)) throw new ProductNotFoundException("Product not found");
         ProductInventory inventory;
         try {
             inventory = ProductInventory.create(productId, initialQuantity);
@@ -194,6 +197,8 @@ public class ProductInventoryServiceImpl implements ProductInventoryService {
     private ProductInventory saveInventory(ProductInventory inventory, String operation) {
         try {
             return inventoryRepository.save(inventory);
+        } catch (org.springframework.dao.DataIntegrityViolationException | org.springframework.dao.ConcurrencyFailureException ex) {
+            throw ex;
         } catch (DataAccessException ex) {
             throw new DatabaseOperationException(
                     "Error while " + operation + " for product ID " + inventory.getProductId(), ex);

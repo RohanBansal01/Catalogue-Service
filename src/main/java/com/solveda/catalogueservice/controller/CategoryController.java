@@ -117,6 +117,7 @@ public class CategoryController {
             return ResponseEntity.badRequest().build();
         }
 
+        if (size > 100) throw new IllegalArgumentException("Page size exceeds 100");
         Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sortBy));
         Page<Category> categoryPage = categoryService.getAllActiveCategories(pageable);
 

@@ -23,8 +23,9 @@ public record ProductImportDTO(
 
         /*
           The description of the product.
-          <p>Maximum length: 500 characters. Optional.</p>
+          <p>Maximum length: 500 characters. Required.</p>
          */
+        @NotBlank
         @Size(max = 500)
         String description,
 
@@ -37,9 +38,9 @@ public record ProductImportDTO(
 
         /*
           The initial stock quantity for the product.
-          <p>Must be a positive integer. Optional in some contexts.</p>
+          <p>Must be a non-negative integer. Optional in some contexts.</p>
          */
-        @Positive
+        @jakarta.validation.constraints.PositiveOrZero
         Integer stockQuantity,
 
         /*
@@ -47,13 +48,19 @@ public record ProductImportDTO(
           <p>Must be positive. Optional in some contexts.</p>
          */
         @Positive
-        Double price,
+        @jakarta.validation.constraints.Digits(integer = 15, fraction = 4)
+        java.math.BigDecimal price,
 
         /*
           The ISO 4217 currency code for the price (e.g., "USD", "INR").
           <p>Cannot be blank. Maximum length: 3 characters.</p>
          */
-        @NotBlank
-        @Size(max = 3)
+        @Size(min = 3, max = 3)
         String currency
-) {}
+) {
+    @jakarta.validation.constraints.AssertTrue(message = "Supply price and currency together")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isPriceComplete() {
+        return (price == null) == (currency == null);
+    }
+}

@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -67,21 +67,9 @@ public interface ProductPriceRepository extends JpaRepository<ProductPrice, Long
     """)
     Optional<ProductPrice> findActivePrice(Long productId, Currency currency);
 
-    // =====================================
-    // NEW: Paginated Active Prices
-    // =====================================
-    /**
-     * Retrieves all active prices for a given product with pagination.
-     * Active prices are those where {@code validTo IS NULL} or {@code validTo > now}.
-     *
-     * @param productId the product identifier
-     * @param now       the current timestamp
-     * @param pageable  pagination and sorting information
-     * @return a {@link Page} of active {@link ProductPrice} entities
-     */
-    Page<ProductPrice> findByProductIdAndValidToIsNullOrValidToAfter(
-            Long productId,
-            LocalDateTime now,
-            Pageable pageable
-    );
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from ProductPrice p where p.id = :id")
+    Optional<ProductPrice> findForUpdate(Long id);
+
+    Page<ProductPrice> findByProductIdAndValidToIsNull(Long productId, Pageable pageable);
 }

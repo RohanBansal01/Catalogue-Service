@@ -186,7 +186,7 @@ public class CategoryServiceImpl implements CategoryService {
         try {
             return categoryRepository.save(category);
         } catch (DataIntegrityViolationException ex) {
-            throw new CategoryAlreadyExistsException(category.getTitle());
+            throw ex;
         } catch (DataAccessException ex) {
             throw new DatabaseOperationException(
                     "Error while " + operation + " category: " + category.getTitle(), ex);

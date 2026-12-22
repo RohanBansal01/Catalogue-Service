@@ -7,6 +7,8 @@ import com.solveda.catalogueservice.model.Product;
 import com.solveda.catalogueservice.repository.ProductRepository;
 import com.solveda.catalogueservice.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import com.solveda.catalogueservice.repository.CategoryRepository;
+import com.solveda.catalogueservice.exception.CategoryNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
@@ -39,6 +41,7 @@ import java.util.UUID;
 @Transactional
 public class ProductServiceImpl implements ProductService {
 
+    private final CategoryRepository parents;
     private final ProductRepository productRepository;
 
     /* =========================
@@ -57,6 +60,8 @@ public class ProductServiceImpl implements ProductService {
      */
     @Override
     public Product createProduct(String name, String description, Long categoryId) {
+        if (name == null || name.isBlank()) throw new InvalidProductException("Name is required");
+        if (!parents.existsById(categoryId)) throw new CategoryNotFoundException("Category not found");
         String sku = generateSku(name);
 
 
@@ -96,6 +101,7 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new ProductNotFoundException("Product with ID " + id + " not found"));
 
         try {
+            if (!parents.existsById(newCategoryId)) throw new CategoryNotFoundException("Category not found");
             product.rename(newName);
             product.changeDescription(newDescription);
             product.reassignCategory(newCategoryId);
@@ -172,7 +178,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public List<Product> getProductsByCategory(Long categoryId) {
-        return productRepository.findByCategoryId(categoryId);
+        return productRepository.findByCategoryIdAndActiveTrue(categoryId);
     }
 
     /**
@@ -200,6 +206,8 @@ public class ProductServiceImpl implements ProductService {
         try {
             log.info("Saving product: name={}, categoryId={}", product.getName(), product.getCategoryId());
             return productRepository.save(product);
+        } catch (org.springframework.dao.DataIntegrityViolationException | org.springframework.dao.ConcurrencyFailureException ex) {
+            throw ex;
         } catch (DataAccessException ex) {
             log.error("Database error while {} product: name={}, error={}",
                     operation, product.getName(), ex.getMessage(), ex);
@@ -231,7 +239,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public Page<Product> getProductsByCategory(Long categoryId, Pageable pageable) {
         try {
-            return productRepository.findByCategoryId(categoryId, pageable);
+            return productRepository.findByCategoryIdAndActiveTrue(categoryId, pageable);
         } catch (DataAccessException ex) {
             throw new DatabaseOperationException(
                     "Error fetching products for categoryId=" + categoryId, ex
@@ -247,7 +255,7 @@ public class ProductServiceImpl implements ProductService {
      * @return generated SKU
      */
     private String generateSku(String name) {
-        return name.replaceAll("\\s+", "-").toUpperCase()
-                + "-" + UUID.randomUUID().toString().substring(0, 6);
+        return name.replaceAll("\\s+", "-").toUpperCase(java.util.Locale.ROOT)
+                + "-" + UUID.randomUUID().toString();
     }
 }

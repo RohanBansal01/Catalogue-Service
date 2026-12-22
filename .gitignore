@@ -46,7 +46,7 @@ Thumbs.db
 *.out
 
 ### Sensitive Config (add placeholders instead)
-src/main/resources/application.properties
 src/main/resources/application.yml
 src/main/resources/application-*.properties
 src/main/resources/application-*.yml
+/application.properties

@@ -2,7 +2,8 @@ package com.solveda.catalogueservice.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -20,11 +21,13 @@ public class BulkImportDTO {
 
     /** List of categories to be imported. */
     @Valid
-    private List<CategoryImportDTO> categories;
+    @Size(max = 5000)
+    private final List<@NotNull CategoryImportDTO> categories;
 
     /** List of products to be imported. */
     @Valid
-    private List<ProductImportDTO> products;
+    @Size(max = 5000)
+    private final List<@NotNull ProductImportDTO> products;
 
     /**
      * Default constructor.
@@ -66,21 +69,5 @@ public class BulkImportDTO {
      */
     public List<ProductImportDTO> getProducts() {
         return products;
-    }
-
-    /**
-     * Helper method to deserialize a JSON string into a {@code BulkImportDTO}.
-     *
-     * @param jsonContent JSON content representing categories and products
-     * @return deserialized {@code BulkImportDTO} instance
-     * @throws IllegalArgumentException if the JSON content is invalid
-     */
-    public static BulkImportDTO fromJson(String jsonContent) {
-        try {
-            ObjectMapper mapper = new ObjectMapper();
-            return mapper.readValue(jsonContent, BulkImportDTO.class);
-        } catch (Exception ex) {
-            throw new IllegalArgumentException("Invalid JSON format: " + ex.getMessage(), ex);
-        }
     }
 }

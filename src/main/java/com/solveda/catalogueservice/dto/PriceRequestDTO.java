@@ -30,5 +30,6 @@ public record PriceRequestDTO(
          */
         @NotNull
         @Positive
+        @jakarta.validation.constraints.Digits(integer = 15, fraction = 4)
         BigDecimal amount
 ) {}
